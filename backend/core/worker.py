@@ -7,7 +7,7 @@ arq Worker 配置模块。
 from arq.connections import RedisSettings
 from core.config import get_settings
 from core.logging import log
-from core.document_tasks import process_document_task
+from knowledge.document_tasks import process_document_task
 
 settings = get_settings()
 

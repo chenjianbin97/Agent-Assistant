@@ -16,7 +16,7 @@ from core.config import get_settings
 from core.database import AsyncSessionLocal
 from core.logging import log
 from models import Document, DocumentChunk, KnowledgeBase
-from services.llm import EmbeddingService
+from llm import EmbeddingService
 
 settings = get_settings()
 

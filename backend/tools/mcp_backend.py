@@ -1,6 +1,6 @@
 """MCPToolBackend - delegates to global MCPManager for external MCP tools."""
 from typing import Any
-from services.mcp import get_mcp_manager
+from tools import get_mcp_manager
 
 
 class MCPToolBackend:

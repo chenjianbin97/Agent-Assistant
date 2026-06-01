@@ -11,7 +11,7 @@ from core.logging import log
 from core.tracing import new_trace, trace_ctx
 from schemas import QueryRequest
 from schemas.user import UserResponse
-from services.agent import ChatOrchestrator
+from agent import ChatOrchestrator
 from .auth import get_current_user
 
 router = APIRouter()

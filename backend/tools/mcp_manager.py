@@ -211,18 +211,10 @@ class MCPManager:
         避免 Windows 下 FastMCP stdio 传输在长时间 async 操作中卡死的问题。
         """
         # 内置工具本地调用
-        if tool_name == "rag_retrieve":
-            from mcp_server.game_server import rag_retrieve
-            result = await rag_retrieve(**parameters)
-            return {"status": "success", "result": result, "isError": False}
-        if tool_name == "web_search":
-            from mcp_server.game_server import web_search
-            result = await web_search(**parameters)
-            return {"status": "success", "result": result, "isError": False}
-        if tool_name == "crawl_url":
-            from mcp_server.game_server import crawl_url
-            result = await crawl_url(**parameters)
-            return {"status": "success", "result": result, "isError": False}
+        from tools.system_backend import SystemToolBackend
+        backend = SystemToolBackend()
+        if backend.supports(tool_name):
+            return await backend.execute(tool_name, parameters)
 
         # 外部工具通过 MCP 调用
         server_name = self._tool_index.get(tool_name)

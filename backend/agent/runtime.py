@@ -3,15 +3,15 @@ import json
 from datetime import datetime, timezone
 from typing import Any, AsyncGenerator, Optional, List
 
-from services.llm import LLMService
-from services.conversation import RetrievalService
-from services.tools import PromptService
+from llm import LLMService
+from knowledge.retrieval import RetrievalService
+from tools import PromptService
 from core.logging import log
 from schemas.llm import AgentMessage, LLMResponse, MessageRole, ImageContent
 from schemas.rag import ToolCallEvent, ToolResultEvent, ContentEvent, ThinkingEvent, DoneEvent
 
 from .session import AgentSession
-from .tool_executor import ToolExecutor
+from tools.executor import ToolExecutor
 from .permission_policy import PermissionPolicy
 from .hooks import default_hooks
 

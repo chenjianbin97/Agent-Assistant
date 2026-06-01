@@ -9,7 +9,7 @@ from core.database import get_db
 from core.logging import log
 from schemas.user import UserResponse
 from models import User, KnowledgeBase, Document, DocumentChunk, Conversation, Message
-from services.llm import EmbeddingService
+from llm import EmbeddingService
 
 from .auth import get_current_user
 

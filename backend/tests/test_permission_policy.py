@@ -1,6 +1,6 @@
 """Tests for PermissionPolicy."""
 import pytest
-from services.agent.permission_policy import PermissionPolicy
+from agent.permission_policy import PermissionPolicy
 
 
 class TestPermissionPolicy:

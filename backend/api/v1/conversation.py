@@ -15,7 +15,7 @@ from schemas import (
 from schemas.trace import TraceResponse
 from schemas.user import UserResponse
 from services import ConversationService
-from services.agent.session import AgentSession
+from agent.session import AgentSession
 from .auth import get_current_user
 
 router = APIRouter()

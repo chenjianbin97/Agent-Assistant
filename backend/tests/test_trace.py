@@ -2,7 +2,7 @@
 import json
 import tempfile
 from pathlib import Path
-from services.agent.session import AgentSession
+from agent.session import AgentSession
 
 
 class TestGetTurns:

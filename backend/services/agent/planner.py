@@ -7,8 +7,8 @@ Planner - 轻量级任务规划器
 import json
 from dataclasses import dataclass, field
 from typing import List, Dict, Any, Optional
-from services.llm import LLMService
-from services.tools import PromptService
+from llm import LLMService
+from tools import PromptService
 from schemas.llm import AgentMessage, LLMResponse, MessageRole
 from core.logging import log
 

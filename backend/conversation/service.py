@@ -117,7 +117,7 @@ class ConversationService:
         first_message: str,
     ) -> Optional[str]:
         """调用 LLM 生成对话标题。"""
-        from services.llm import LLMService
+        from llm import LLMService
         from schemas.llm import AgentMessage
 
         conversation = await cls.get_conversation_by_id(db, conversation_id)

@@ -14,13 +14,13 @@ sys.modules["fastmcp.client.transports"] = _fastmcp_transports
 
 import pytest
 import asyncio
-from services.agent.permission_policy import PermissionPolicy
+from agent.permission_policy import PermissionPolicy
 
 
 class TestAgentRuntimeHooks:
     def test_fire_hooks_calls_registered_callbacks(self):
-        from services.agent.hooks import default_hooks
-        from services.agent.runtime import AgentRuntime
+        from agent.hooks import default_hooks
+        from agent.runtime import AgentRuntime
 
         calls = []
         async def my_hook(**kwargs):
@@ -36,8 +36,8 @@ class TestAgentRuntimeHooks:
         assert calls[0]["runtime"] is runtime
 
     def test_hook_exception_does_not_interrupt(self):
-        from services.agent.hooks import default_hooks
-        from services.agent.runtime import AgentRuntime
+        from agent.hooks import default_hooks
+        from agent.runtime import AgentRuntime
 
         async def bad_hook(**kwargs):
             raise RuntimeError("hook failed")
@@ -54,8 +54,8 @@ class TestAgentRuntimeHooks:
         asyncio.run(runtime._fire_hooks("before_loop", runtime=runtime))
 
     def test_permission_policy_denies_tool_in_run(self):
-        from services.agent.runtime import AgentRuntime
-        from services.agent.permission_policy import PermissionPolicy
+        from agent.runtime import AgentRuntime
+        from agent.permission_policy import PermissionPolicy
 
         runtime = AgentRuntime(
             conversation_id="test",
@@ -65,12 +65,12 @@ class TestAgentRuntimeHooks:
         assert runtime.permission_policy.is_allowed("other_tool")
 
     def test_system_prompt_template_default(self):
-        from services.agent.runtime import AgentRuntime
+        from agent.runtime import AgentRuntime
         runtime = AgentRuntime(conversation_id="test")
         assert runtime.system_prompt_template == "assistant"
 
     def test_custom_system_prompt_template(self):
-        from services.agent.runtime import AgentRuntime
+        from agent.runtime import AgentRuntime
         runtime = AgentRuntime(
             conversation_id="test",
             system_prompt_template="agent_system",
@@ -80,17 +80,17 @@ class TestAgentRuntimeHooks:
         assert runtime.system_prompt_vars == {"kb_name": "TestKB"}
 
     def test_default_max_iterations(self):
-        from services.agent.runtime import AgentRuntime
+        from agent.runtime import AgentRuntime
         runtime = AgentRuntime(conversation_id="test")
         assert runtime.max_iterations == 10
 
     def test_custom_max_iterations(self):
-        from services.agent.runtime import AgentRuntime
+        from agent.runtime import AgentRuntime
         runtime = AgentRuntime(conversation_id="test", max_iterations=5)
         assert runtime.max_iterations == 5
 
     def test_build_system_prompt_calls_prompt_service(self):
-        from services.agent.runtime import AgentRuntime
+        from agent.runtime import AgentRuntime
         runtime = AgentRuntime(conversation_id="test")
         with patch("services.agent.runtime.PromptService") as mock_ps:
             mock_ps.get_prompt.return_value = "rendered"

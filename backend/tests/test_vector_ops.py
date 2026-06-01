@@ -1,7 +1,7 @@
 """Unit tests for vector operations: jieba→tsvector, RRF fusion."""
 import pytest
-from services.llm.embedding_service import EmbeddingService
-from services.conversation.rag_service import RetrievalService
+from llm.embedding import EmbeddingService
+from knowledge.retrieval import RetrievalService
 
 
 class TestTsvectorHelpers:

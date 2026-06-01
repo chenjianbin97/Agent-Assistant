@@ -17,7 +17,7 @@ import pytest
 
 @pytest.fixture
 def manager():
-    from services.agent.conversation_manager import ConversationManager
+    from agent.conversation_manager import ConversationManager
     return ConversationManager()
 
 

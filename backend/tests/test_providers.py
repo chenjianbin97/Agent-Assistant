@@ -3,8 +3,8 @@ import asyncio
 from unittest.mock import Mock, AsyncMock
 from schemas.llm import AgentMessage, LLMResponse, ToolCall, MessageRole
 import pytest
-from services.llm.providers.base import BaseLLMProvider, ProviderError, FatalProviderError
-from services.llm.chain import ChainStep, ChainRunner
+from llm.providers.base import BaseLLMProvider, ProviderError, FatalProviderError
+from llm.chain import ChainStep, ChainRunner
 from core.exceptions import LLMError
 
 
@@ -68,7 +68,7 @@ class TestCompleteProvider:
 
 class TestOpenAICompatProvider:
     def test_message_conversion_simple(self):
-        from services.llm.providers.openai_compat import OpenAICompatProvider
+        from llm.providers.openai_compat import OpenAICompatProvider
         provider = OpenAICompatProvider()
         messages = [
             AgentMessage.system("Be helpful."),
@@ -81,7 +81,7 @@ class TestOpenAICompatProvider:
         ]
 
     def test_message_conversion_with_tool_calls(self):
-        from services.llm.providers.openai_compat import OpenAICompatProvider
+        from llm.providers.openai_compat import OpenAICompatProvider
         provider = OpenAICompatProvider()
         messages = [
             AgentMessage.user("Search for cats"),
@@ -105,7 +105,7 @@ class TestOpenAICompatProvider:
         assert result[2]["tool_call_id"] == "1"
 
     def test_parse_dsml_tool_calls(self):
-        from services.llm.providers.openai_compat import OpenAICompatProvider
+        from llm.providers.openai_compat import OpenAICompatProvider
         provider = OpenAICompatProvider()
         content = """Here are results.
 <｜DSML｜function_calls>
@@ -120,18 +120,18 @@ class TestOpenAICompatProvider:
         assert calls[0].arguments == {"query": "cats"}
 
     def test_parse_dsml_no_match(self):
-        from services.llm.providers.openai_compat import OpenAICompatProvider
+        from llm.providers.openai_compat import OpenAICompatProvider
         provider = OpenAICompatProvider()
         assert provider._parse_deepseek_dsml("No DSML here") is None
         assert provider._parse_deepseek_dsml("") is None
 
     def test_is_available_with_api_key(self):
-        from services.llm.providers.openai_compat import OpenAICompatProvider
+        from llm.providers.openai_compat import OpenAICompatProvider
         provider = OpenAICompatProvider()
         assert provider.is_available({"api_key": "sk-xxx"}) is True
 
     def test_is_available_without_api_key(self):
-        from services.llm.providers.openai_compat import OpenAICompatProvider
+        from llm.providers.openai_compat import OpenAICompatProvider
         provider = OpenAICompatProvider()
         assert provider.is_available({"api_key": ""}) is False
         assert provider.is_available({}) is False
@@ -139,7 +139,7 @@ class TestOpenAICompatProvider:
 
 class TestAnthropicProvider:
     def test_message_conversion_system_and_user(self):
-        from services.llm.providers.anthropic import AnthropicProvider
+        from llm.providers.anthropic import AnthropicProvider
         provider = AnthropicProvider()
         messages = [
             AgentMessage.system("You are a helpful assistant."),
@@ -150,7 +150,7 @@ class TestAnthropicProvider:
         assert result == [{"role": "user", "content": "Hello"}]
 
     def test_message_conversion_merges_adjacent_same_role(self):
-        from services.llm.providers.anthropic import AnthropicProvider
+        from llm.providers.anthropic import AnthropicProvider
         provider = AnthropicProvider()
         messages = [
             AgentMessage.system("Rule 1"),
@@ -166,7 +166,7 @@ class TestAnthropicProvider:
         assert "Part 2" in result[0]["content"]
 
     def test_message_conversion_first_must_be_user(self):
-        from services.llm.providers.anthropic import AnthropicProvider
+        from llm.providers.anthropic import AnthropicProvider
         provider = AnthropicProvider()
         messages = [
             AgentMessage.assistant(content="Hi, how can I help?"),
@@ -177,14 +177,14 @@ class TestAnthropicProvider:
         assert result[0]["content"] == "..."
 
     def test_message_conversion_empty_list(self):
-        from services.llm.providers.anthropic import AnthropicProvider
+        from llm.providers.anthropic import AnthropicProvider
         provider = AnthropicProvider()
         system_text, result = provider._agent_messages_to_anthropic([])
         assert system_text is None
         assert result == [{"role": "user", "content": "..."}]
 
     def test_tool_conversion_openai_to_anthropic(self):
-        from services.llm.providers.anthropic import AnthropicProvider
+        from llm.providers.anthropic import AnthropicProvider
         provider = AnthropicProvider()
         openai_tools = [
             {
@@ -203,18 +203,18 @@ class TestAnthropicProvider:
         assert "input_schema" in result[0]
 
     def test_tool_conversion_empty(self):
-        from services.llm.providers.anthropic import AnthropicProvider
+        from llm.providers.anthropic import AnthropicProvider
         provider = AnthropicProvider()
         assert provider._convert_tools_to_anthropic(None) is None
         assert provider._convert_tools_to_anthropic([]) is None
 
     def test_is_available_with_api_key(self):
-        from services.llm.providers.anthropic import AnthropicProvider
+        from llm.providers.anthropic import AnthropicProvider
         provider = AnthropicProvider()
         assert provider.is_available({"api_key": "sk-ant-xxx"}) is True
 
     def test_is_available_without_api_key(self):
-        from services.llm.providers.anthropic import AnthropicProvider
+        from llm.providers.anthropic import AnthropicProvider
         provider = AnthropicProvider()
         assert provider.is_available({"api_key": ""}) is False
 
