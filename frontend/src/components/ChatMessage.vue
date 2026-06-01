@@ -62,11 +62,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, nextTick, onMounted } from 'vue'
+import { computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { MagicStick } from '@element-plus/icons-vue'
 import { marked } from 'marked'
 import AgentThinkingPanel from './AgentThinkingPanel.vue'
 import type { ThinkingProcess } from '@/types/agent'
+import { Typewriter } from '@/composables/typewriter'
 
 interface Reference {
   document_name: string
@@ -90,6 +91,41 @@ interface Props {
 const props = defineProps<Props>()
 const contentRef = ref<HTMLElement>()
 
+// ── Typewriter ────────────────────────────────────────────────
+
+const typewriter = ref<Typewriter | null>(null)
+const displayedText = ref('')
+
+watch(
+  () => props.message.isStreaming,
+  (streaming) => {
+    if (streaming && !typewriter.value) {
+      typewriter.value = new Typewriter()
+      typewriter.value.onChange = () => {
+        displayedText.value = typewriter.value!.displayedText
+      }
+    }
+    if (!streaming && typewriter.value) {
+      typewriter.value.flush()
+      typewriter.value.destroy()
+      typewriter.value = null
+    }
+  },
+)
+
+watch(
+  () => props.message.content,
+  (content) => {
+    if (typewriter.value) {
+      typewriter.value.push(content)
+    }
+  },
+)
+
+onUnmounted(() => {
+  typewriter.value?.destroy()
+})
+
 const formatTime = (time: string | Date | undefined) => {
   if (!time) return ''
   const date = new Date(time)
@@ -100,9 +136,13 @@ function previewImage(url: string) {
   window.open(url, '_blank')
 }
 
+// ── Render ────────────────────────────────────────────────────
+
 const renderedContent = computed(() => {
-  if (!props.message.content) return ''
-  return marked(props.message.content)
+  // Streaming: use typewriter output; history: use full content
+  const source = props.message.isStreaming ? displayedText.value : props.message.content
+  if (!source) return ''
+  return marked(source)
 })
 
 onMounted(() => {
