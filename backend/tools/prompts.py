@@ -8,7 +8,7 @@ from pathlib import Path
 from core.logging import log
 
 # Get the prompts directory (backend/prompts)
-PROMPTS_DIR = Path(__file__).parent.parent.parent / "prompts"
+PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
 
 
 class PromptService:
