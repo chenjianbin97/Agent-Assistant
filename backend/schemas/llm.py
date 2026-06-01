@@ -208,3 +208,30 @@ class LLMResponse:
     usage: Dict[str, Any] = field(default_factory=dict)
     duration_ms: int = 0
 
+
+@dataclass
+class MemoryEntry:
+    """单条记忆条目 — 用于 facts 和 notes"""
+    content: str
+    confidence: float = 1.0
+    first_seen: str = ""
+    updated_at: str = ""
+
+
+@dataclass
+class TodoEntry:
+    """待办条目"""
+    content: str
+    status: str = "open"  # "open" | "resolved"
+
+
+@dataclass
+class CompressedMemory:
+    """压缩记忆 — AgentSession 的结构化记忆存储"""
+    facts: List[MemoryEntry] = field(default_factory=list)
+    todos: List[TodoEntry] = field(default_factory=list)
+    notes: List[MemoryEntry] = field(default_factory=list)
+    version: int = 0
+    compressed_at: str = ""
+    total_compressed_messages: int = 0
+
