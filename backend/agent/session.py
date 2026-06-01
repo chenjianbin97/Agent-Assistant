@@ -347,9 +347,7 @@ class AgentSession:
             )
             raw = self._extract_facts(response.content)
         except Exception as e:
-            log.error(f"[AgentSession] LLM 事实提取失败: {e}")
-            self.messages = self.messages[cutoff:]
-            self._persist()
+            log.error(f"[AgentSession] LLM 事实提取失败: {e}，跳过本次压缩")
             return
 
         now = datetime.now(timezone.utc).isoformat()
@@ -397,7 +395,7 @@ class AgentSession:
         content = content.strip()
         import re
 
-        match = re.search(r'```(?:json)?\s*(\{.*?\})\s*```', content, re.DOTALL)
+        match = re.search(r'```(?:json)?\s*(\{.*\})\s*```', content, re.DOTALL)
         if match:
             return json.loads(match.group(1))
 
