@@ -6,39 +6,14 @@ AgentSession - OpenClaw 式对话会话管理
 """
 from pathlib import Path
 from typing import List, Dict, Any, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 import logging
 
-from schemas.llm import AgentMessage, MessageRole, ToolCall
+from schemas.llm import AgentMessage, MessageRole, ToolCall, MemoryEntry, TodoEntry, CompressedMemory
+from tools.prompts import PromptService
 
 log = logging.getLogger(__name__)
-
-COMPRESS_PROMPT = """请从以下对话历史中提取结构化事实。
-
-输出 JSON 格式：
-{
-  "key_facts": [
-    {"type": "fact_type", "content": "具体内容", "confidence": 0.0-1.0}
-  ],
-  "resolved_topics": ["已解决的话题"],
-  "unresolved_intents": ["未完成的用户意图"]
-}
-
-事实类型建议：
-- player_build: 玩家职业、等级、加点方向
-- player_progress: 游戏进度、关卡、任务状态
-- inventory: 拥有的装备、道具
-- preference: 用户偏好（如喜欢近战、讨厌刷级）
-- question: 用户提出的待解决问题
-- bug_report: 提交的 Bug 信息
-- other: 其他重要信息
-
-规则：
-1. 只提取事实，不要复述对话过程
-2. 置信度越高表示信息越确定
-3. 未完成的意图要保留，已解决的话题可以简要记录
-"""
 
 
 class AgentSession:
@@ -47,26 +22,22 @@ class AgentSession:
     SESSION_DIR = Path(__file__).resolve().parent.parent.parent.parent / "sessions"
 
     # 上下文预算
-    MAX_CONTEXT_TOKENS = 6000
-    CONTEXT_WARNING_TOKENS = 4500
+    MAX_CONTEXT_TOKENS = 120000
+    CONTEXT_WARNING_TOKENS = 80000
     RECENT_TURNS = 3
 
     def __init__(self, conversation_id: Optional[str] = None):
         self.conversation_id = conversation_id
         self.SESSION_DIR.mkdir(parents=True, exist_ok=True)
 
-        # 完整的 LLM 消息历史（AgentMessage 格式）
         self.messages: List[AgentMessage] = []
+        self.memory: CompressedMemory = CompressedMemory()
 
-        # 从文件加载已有历史
         if conversation_id:
             self._load()
 
     def _filepath(self) -> Path:
         return self.SESSION_DIR / f"{self.conversation_id}.jsonl"
-
-    def _facts_filepath(self) -> Path:
-        return self.SESSION_DIR / f"{self.conversation_id}.facts.json"
 
     def _load(self):
         """从 JSONL 文件加载历史"""
@@ -159,11 +130,10 @@ class AgentSession:
         return total
 
     def get_for_llm(self, system_prompt: Optional[str] = None) -> List[AgentMessage]:
-        """返回给 LLM 的精选消息列表（去掉 timestamp 等 metadata）
+        """返回给 LLM 的精简消息列表。
 
-        Args:
-            system_prompt: 动态注入的系统提示词（模板渲染后的最新版本），
-                          不持久化到 JSONL，每次发送时注入。
+        与 _build_messages 不同，此方法产出干净的 AgentMessage 列表（不含 metadata），
+        可用于需要 provider-agnostic 消息列表的场景。
         """
         result: List[AgentMessage] = []
         if system_prompt:
@@ -171,11 +141,7 @@ class AgentSession:
 
         for msg in self.messages:
             if msg.role == MessageRole.SYSTEM:
-                # 只保留压缩摘要的 system 消息，过滤掉静态 system prompt
-                if msg.extra.get("_source") == "compressed_facts":
-                    result.append(AgentMessage.system(msg.content))
                 continue
-            # 返回干净的副本（不含 metadata）
             clean = AgentMessage(
                 role=msg.role,
                 content=msg.content,
@@ -343,18 +309,15 @@ class AgentSession:
         return text or "执行完成"
 
     async def maybe_compress(self, llm) -> bool:
-        """检查是否需要压缩，需要则执行。返回是否执行了压缩。"""
-        user_count = sum(1 for m in self.messages if m.role == MessageRole.USER)
-        token_count = self.estimated_tokens()
-
-        if user_count <= self.RECENT_TURNS and token_count < self.CONTEXT_WARNING_TOKENS:
+        """检查是否需要压缩，需要则执行。仅按 token 阈值触发。"""
+        if self.estimated_tokens() < self.CONTEXT_WARNING_TOKENS:
             return False
 
         await self.compress_old_turns(llm, keep_recent=self.RECENT_TURNS)
         return True
 
     async def compress_old_turns(self, llm, keep_recent: int = 3):
-        """将早期对话压缩为结构化事实"""
+        """将早期对话压缩为结构化事实，合并到 self.memory，替换 messages。"""
         user_indices = [
             i for i, m in enumerate(self.messages)
             if m.role == MessageRole.USER
@@ -368,78 +331,72 @@ class AgentSession:
 
         log.info(f"[AgentSession] 压缩前 {cutoff} 条消息，保留最近 {keep_recent} 轮")
 
+        compress_prompt = PromptService.get_prompt("compress")
+
         try:
             response = await llm.chat_completion(
                 messages=[
-                    AgentMessage.system(COMPRESS_PROMPT),
+                    AgentMessage.system(compress_prompt),
                     AgentMessage.user(json.dumps(
                         [m.to_openai_dict() for m in old_messages],
                         ensure_ascii=False
                     )),
                 ],
                 temperature=0.1,
-                max_tokens=1000,
+                max_tokens=2000,
             )
-            new_facts = self._extract_facts(response.content)
+            raw = self._extract_facts(response.content)
         except Exception as e:
             log.error(f"[AgentSession] LLM 事实提取失败: {e}")
             self.messages = self.messages[cutoff:]
             self._persist()
             return
 
-        facts_file = self._facts_filepath()
-        old_facts = []
-        old_version = 0
-        old_base_turns = 0
-        old_resolved = []
+        now = datetime.now(timezone.utc).isoformat()
+        new_facts = [
+            MemoryEntry(content=f.get("content", ""), confidence=f.get("confidence", 1.0),
+                        first_seen=now, updated_at=now)
+            for f in raw.get("facts", [])
+        ]
+        new_todos = [
+            TodoEntry(content=t, status="open")
+            for t in raw.get("todos", [])
+        ]
+        new_notes = [
+            MemoryEntry(content=n, confidence=1.0, first_seen=now, updated_at=now)
+            for n in raw.get("notes", [])
+        ]
 
-        if facts_file.exists():
-            try:
-                old_data = json.loads(facts_file.read_text(encoding="utf-8"))
-                old_facts = old_data.get("key_facts", [])
-                old_version = old_data.get("version", 0)
-                old_base_turns = old_data.get("base_turns", 0)
-                old_resolved = old_data.get("resolved_topics", [])
-            except Exception:
-                pass
+        merged_facts = await self._semantic_merge_facts(llm, new_facts)
+        merged_todos = await self._semantic_merge_todos(llm, new_todos)
+        merged_notes = (self.memory.notes + new_notes)[-20:]
 
-        merged_facts = self._merge_facts(old_facts, new_facts.get("key_facts", []))
-
-        facts_data = {
-            "version": old_version + 1,
-            "compressed_at": datetime.utcnow().isoformat(),
-            "base_turns": cutoff + old_base_turns,
-            "key_facts": merged_facts,
-            "resolved_topics": list(set(old_resolved + new_facts.get("resolved_topics", []))),
-            "unresolved_intents": new_facts.get("unresolved_intents", []),
-        }
-        facts_file.write_text(
-            json.dumps(facts_data, ensure_ascii=False, indent=2),
-            encoding="utf-8",
+        old_total = self.memory.total_compressed_messages
+        self.memory = CompressedMemory(
+            facts=merged_facts,
+            todos=merged_todos,
+            notes=merged_notes,
+            version=self.memory.version + 1,
+            compressed_at=now,
+            total_compressed_messages=old_total + cutoff,
         )
 
-        fact_content = self._format_facts_for_llm(
-            merged_facts, facts_data.get("unresolved_intents", [])
-        )
-        compressed_msg = AgentMessage.system(fact_content)
-        compressed_msg.extra["_source"] = "compressed_facts"
-        self.messages = [compressed_msg] + self.messages[cutoff:]
+        summary_text = self._format_facts_for_llm()
+        summary_msg = AgentMessage.user(summary_text)
+        self.messages = [summary_msg] + self.messages[cutoff:]
 
         self._persist()
         log.info(
-            f"[AgentSession] 压缩完成：facts_v{facts_data['version']}, "
-            f"{len(merged_facts)} 条事实，累计压缩 {facts_data['base_turns']} 条消息"
+            f"[AgentSession] 压缩完成：v{self.memory.version}, "
+            f"{len(merged_facts)} facts, {len(merged_todos)} todos, "
+            f"累计压缩 {self.memory.total_compressed_messages} 条消息"
         )
 
     def _extract_facts(self, content: str) -> Dict[str, Any]:
-        """从 LLM 响应中提取结构化事实"""
+        """从 LLM 响应中提取结构化事实，返回原始 dict。"""
         content = content.strip()
-        try:
-            return json.loads(content)
-        except json.JSONDecodeError:
-            pass
-
         import re
+
         match = re.search(r'```(?:json)?\s*(\{.*?\})\s*```', content, re.DOTALL)
         if match:
             return json.loads(match.group(1))
@@ -449,41 +406,114 @@ class AgentSession:
         if start != -1 and end != -1:
             return json.loads(content[start:end + 1])
 
-        log.warning("[AgentSession] 无法从 LLM 响应提取事实 JSON，返回空")
-        return {"key_facts": [], "resolved_topics": [], "unresolved_intents": []}
+        log.warning("[AgentSession] 无法从 LLM 响应提取 JSON，返回空")
+        return {"facts": [], "todos": [], "notes": []}
 
-    @staticmethod
-    def _merge_facts(old_facts: List[Dict], new_facts: List[Dict]) -> List[Dict]:
-        """合并两批事实：同 type 覆盖（置信度更高），不同 type 追加"""
-        merged = {f["type"]: f for f in old_facts if "type" in f}
+    async def _semantic_merge_facts(self, llm, new_facts: List[MemoryEntry]) -> List[MemoryEntry]:
+        existing = self.memory.facts
+        if not existing:
+            return new_facts
+        if not new_facts:
+            return existing
 
-        for new_fact in new_facts:
-            fact_type = new_fact.get("type")
-            if not fact_type:
-                continue
-            if fact_type in merged:
-                old_conf = merged[fact_type].get("confidence", 0)
-                new_conf = new_fact.get("confidence", 0)
-                if new_conf >= old_conf:
-                    merged[fact_type] = new_fact
-            else:
-                merged[fact_type] = new_fact
+        merge_prompt = """合并以下两组事实，去除语义重复的条目。重复条目保留置信度更高的。
 
-        return list(merged.values())
+已有事实：
+""" + "\n".join(f"- [{f.confidence}] {f.content}" for f in existing) + """
 
-    @staticmethod
-    def _format_facts_for_llm(facts: List[Dict], unresolved: List[str]) -> str:
-        """将结构化事实格式化为给 LLM 读的 system prompt"""
-        lines = ["【历史事实摘要】"]
-        for fact in facts:
-            content = fact.get("content", "")
-            conf = fact.get("confidence", 1.0)
-            marker = "✓" if conf > 0.8 else "~"
-            lines.append(f"{marker} {content}")
-        if unresolved:
-            lines.append("\n【待解决问题】")
-            for intent in unresolved:
-                lines.append(f"? {intent}")
+新事实：
+""" + "\n".join(f"- [{f.confidence}] {f.content}" for f in new_facts) + """
+
+输出 JSON 格式：{"merged": [{"content": "...", "confidence": 0.0}]}
+只输出 JSON，不要其他文字。"""
+
+        try:
+            response = await llm.chat_completion(
+                messages=[AgentMessage.user(merge_prompt)],
+                temperature=0.1,
+                max_tokens=2000,
+            )
+            raw = self._extract_facts(response.content)
+            merged = raw.get("merged", [])
+            now = datetime.now(timezone.utc).isoformat()
+            return [
+                MemoryEntry(content=m.get("content", ""), confidence=m.get("confidence", 1.0),
+                            first_seen=m.get("first_seen", now), updated_at=now)
+                for m in merged
+            ]
+        except Exception as e:
+            log.error(f"[AgentSession] 语义合并失败: {e}，回退到追加模式")
+            seen = {f.content for f in existing}
+            result = list(existing)
+            for f in new_facts:
+                if f.content not in seen:
+                    result.append(f)
+                    seen.add(f.content)
+            return result
+
+    async def _semantic_merge_todos(self, llm, new_todos: List[TodoEntry]) -> List[TodoEntry]:
+        existing_open = [t for t in self.memory.todos if t.status == "open"]
+        existing_resolved = [t for t in self.memory.todos if t.status == "resolved"]
+
+        if not existing_open and not new_todos:
+            return self.memory.todos
+
+        if not existing_open:
+            return existing_resolved + new_todos
+
+        merge_prompt = """合并以下两组待办事项，去除语义重复的条目。
+
+已有待办：
+""" + "\n".join(f"- {t.content}" for t in existing_open) + """
+
+新待办：
+""" + "\n".join(f"- {t.content}" for t in new_todos) + """
+
+输出 JSON 格式：{"merged": ["待办1", "待办2"]}
+只输出 JSON，不要其他文字。"""
+
+        try:
+            response = await llm.chat_completion(
+                messages=[AgentMessage.user(merge_prompt)],
+                temperature=0.1,
+                max_tokens=1000,
+            )
+            raw = self._extract_facts(response.content)
+            merged_contents = raw.get("merged", [])
+            merged = [TodoEntry(content=c, status="open") for c in merged_contents]
+            return existing_resolved + merged
+        except Exception as e:
+            log.error(f"[AgentSession] todos 合并失败: {e}，回退到追加模式")
+            seen = {t.content for t in existing_open}
+            result = list(self.memory.todos)
+            for t in new_todos:
+                if t.content not in seen:
+                    result.append(t)
+                    seen.add(t.content)
+            return result
+
+    def _format_facts_for_llm(self) -> str:
+        """将 CompressedMemory 格式化为给 LLM 读的摘要文本。"""
+        lines = ["【历史对话摘要】"]
+
+        if self.memory.facts:
+            lines.append("已知事实：")
+            for fact in self.memory.facts:
+                marker = "✓" if fact.confidence > 0.8 else "~"
+                lines.append(f"{marker} {fact.content}")
+
+        if self.memory.todos:
+            open_todos = [t for t in self.memory.todos if t.status == "open"]
+            if open_todos:
+                lines.append("\n待办事项：")
+                for todo in open_todos:
+                    lines.append(f"• {todo.content}")
+
+        if self.memory.notes:
+            lines.append("\n其他备注：")
+            for note in self.memory.notes:
+                lines.append(f"• {note.content}")
+
         return "\n".join(lines)
 
     @property
