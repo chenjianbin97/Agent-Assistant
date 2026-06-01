@@ -1,14 +1,14 @@
 """AgentRuntime - per-session ReAct loop with hooks, permissions, config."""
 import json
 from datetime import datetime, timezone
-from typing import Any, AsyncGenerator
+from typing import Any, AsyncGenerator, Optional, List
 
 from services.llm import LLMService
 from services.conversation import RetrievalService
 from services.tools import PromptService
 from core.logging import log
-from schemas.llm import AgentMessage, LLMResponse, MessageRole
-from schemas.rag import ToolCallEvent, ToolResultEvent, ContentEvent, ThinkingEvent
+from schemas.llm import AgentMessage, LLMResponse, MessageRole, ImageContent
+from schemas.rag import ToolCallEvent, ToolResultEvent, ContentEvent, ThinkingEvent, DoneEvent
 
 from .session import AgentSession
 from .tool_executor import ToolExecutor
@@ -42,8 +42,20 @@ class AgentRuntime:
 
     # ── Public API ──────────────────────────────────────────────
 
-    async def run(self) -> tuple[str, dict[str, Any]]:
+    async def run(
+        self,
+        question: str,
+        images: Optional[List[ImageContent]] = None,
+        image_id: Optional[str] = None,
+    ) -> tuple[str, dict[str, Any]]:
         """ReAct 循环（非流式），返回 (final_answer, metadata)。"""
+        # 压缩 + 保存用户消息
+        if self.conversation_id:
+            compressed = await self.session.maybe_compress(self.llm)
+            if compressed:
+                log.info(f"[AgentRuntime] Session 已压缩，当前消息数: {self.session.message_count}")
+            self.session.add_user(question, images=images, image_id=image_id)
+
         tools = await self.tool_executor.get_all_tools()
         prompt = self._build_system_prompt()
 
@@ -129,8 +141,23 @@ class AgentRuntime:
         await self._fire_hooks("after_loop", runtime=self, answer=fallback)
         return fallback, {"model": self.llm.primary_model, "usage": {}}
 
-    async def run_stream(self) -> AsyncGenerator:
+    async def run_stream(
+        self,
+        question: str,
+        images: Optional[List[ImageContent]] = None,
+        image_id: Optional[str] = None,
+    ) -> AsyncGenerator:
         """ReAct 循环（流式），yield SSE 事件。"""
+        import time
+
+        # 压缩 + 保存用户消息
+        if self.conversation_id:
+            compressed = await self.session.maybe_compress(self.llm)
+            if compressed:
+                log.info(f"[AgentRuntime] Session 已压缩，当前消息数: {self.session.message_count}")
+            self.session.add_user(question, images=images, image_id=image_id)
+
+        start_time = time.time()
         tools = await self.tool_executor.get_all_tools()
         prompt = self._build_system_prompt()
 
@@ -174,6 +201,7 @@ class AgentRuntime:
                 yield ContentEvent(chunk=response.content or "")
                 log.info("[AgentRuntime] 完成（无工具调用）")
                 await self._fire_hooks("after_loop", runtime=self, answer=response.content or "")
+                yield self._make_done_event(response.model, response.usage, start_time)
                 return
 
             log.info(f"[AgentRuntime] 检测到 {len(response.tool_calls)} 个工具调用")
@@ -236,6 +264,7 @@ class AgentRuntime:
         self.session.add_assistant(content=fallback, model=self.llm.primary_model, usage={})
         yield ContentEvent(chunk=fallback)
         await self._fire_hooks("after_loop", runtime=self, answer=fallback)
+        yield self._make_done_event(self.llm.primary_model, {}, start_time)
 
     # ── Internal ────────────────────────────────────────────────
 
@@ -253,6 +282,16 @@ class AgentRuntime:
             self.system_prompt_template,
             current_time=current_time,
             **self.system_prompt_vars,
+        )
+
+    @staticmethod
+    def _make_done_event(model: str, usage: dict, start_time: float) -> DoneEvent:
+        import time
+        duration = int((time.time() - start_time) * 1000)
+        return DoneEvent(
+            model_used=model,
+            token_usage=usage or {},
+            duration_ms=duration,
         )
 
     @staticmethod
