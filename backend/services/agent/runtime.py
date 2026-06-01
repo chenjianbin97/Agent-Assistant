@@ -49,7 +49,6 @@ class AgentRuntime:
         image_id: Optional[str] = None,
     ) -> tuple[str, dict[str, Any]]:
         """ReAct 循环（非流式），返回 (final_answer, metadata)。"""
-        # 压缩 + 保存用户消息
         if self.conversation_id:
             compressed = await self.session.maybe_compress(self.llm)
             if compressed:
@@ -59,16 +58,12 @@ class AgentRuntime:
         tools = await self.tool_executor.get_all_tools()
         prompt = self._build_system_prompt()
 
-        messages = [AgentMessage.system(prompt)]
-        for msg in self.session.messages:
-            if msg.role != MessageRole.SYSTEM:
-                messages.append(msg)
-
         await self._fire_hooks("before_loop", runtime=self)
 
         for call_round in range(1, self.max_iterations + 1):
             log.info(f"[AgentRuntime] 第 {call_round} 轮调用")
 
+            messages = self._build_messages(prompt)
             await self._fire_hooks("before_llm", messages=messages)
 
             response: LLMResponse = await self.llm.chat_completion(
@@ -86,11 +81,6 @@ class AgentRuntime:
                 model=response.model,
                 usage=response.usage,
             )
-            messages.append(AgentMessage.assistant(
-                content=response.content,
-                reasoning=response.reasoning,
-                tool_calls=response.tool_calls,
-            ))
 
             if not response.tool_calls:
                 log.info("[AgentRuntime] 完成（无工具调用）")
@@ -107,12 +97,6 @@ class AgentRuntime:
                         tool_name=tc.name,
                         is_error=True,
                     )
-                    messages.append(AgentMessage.tool(
-                        content=f"Tool '{tc.name}' denied by permission policy",
-                        tool_call_id=tc.id,
-                        tool_name=tc.name,
-                        is_error=True,
-                    ))
                     continue
 
                 await self._fire_hooks("before_tool_call", tool_name=tc.name, arguments=tc.arguments)
@@ -127,14 +111,7 @@ class AgentRuntime:
                     tool_name=tc.name,
                     is_error=result.get("isError", False),
                 )
-                messages.append(AgentMessage.tool(
-                    content=str(result.get("result", "")) or "",
-                    tool_call_id=tc.id,
-                    tool_name=tc.name,
-                    is_error=result.get("isError", False),
-                ))
 
-        # 超过最大轮次
         log.warning(f"[AgentRuntime] 工具调用轮次超过上限 {self.max_iterations}，强制终止")
         fallback = f"[系统提示] 工具调用轮次超过上限（{self.max_iterations}），已强制终止。"
         self.session.add_assistant(content=fallback, model=self.llm.primary_model, usage={})
@@ -150,7 +127,6 @@ class AgentRuntime:
         """ReAct 循环（流式），yield SSE 事件。"""
         import time
 
-        # 压缩 + 保存用户消息
         if self.conversation_id:
             compressed = await self.session.maybe_compress(self.llm)
             if compressed:
@@ -161,16 +137,12 @@ class AgentRuntime:
         tools = await self.tool_executor.get_all_tools()
         prompt = self._build_system_prompt()
 
-        messages = [AgentMessage.system(prompt)]
-        for msg in self.session.messages:
-            if msg.role != MessageRole.SYSTEM:
-                messages.append(msg)
-
         await self._fire_hooks("before_loop", runtime=self)
 
         for call_round in range(1, self.max_iterations + 1):
             log.info(f"[AgentRuntime] 第 {call_round} 轮调用")
 
+            messages = self._build_messages(prompt)
             await self._fire_hooks("before_llm", messages=messages)
 
             response: LLMResponse = await self.llm.chat_completion(
@@ -191,11 +163,6 @@ class AgentRuntime:
                 model=response.model,
                 usage=response.usage,
             )
-            messages.append(AgentMessage.assistant(
-                content=response.content,
-                reasoning=response.reasoning,
-                tool_calls=response.tool_calls,
-            ))
 
             if not response.tool_calls:
                 yield ContentEvent(chunk=response.content or "")
@@ -224,12 +191,6 @@ class AgentRuntime:
                         tool_name=tc.name,
                         is_error=True,
                     )
-                    messages.append(AgentMessage.tool(
-                        content=f"Tool '{tc.name}' denied by permission policy",
-                        tool_call_id=tc.id,
-                        tool_name=tc.name,
-                        is_error=True,
-                    ))
                     continue
 
                 await self._fire_hooks("before_tool_call", tool_name=tc.name, arguments=tc.arguments)
@@ -244,12 +205,6 @@ class AgentRuntime:
                     tool_name=tc.name,
                     is_error=result.get("isError", False),
                 )
-                messages.append(AgentMessage.tool(
-                    content=str(result.get("result", "")) or "",
-                    tool_call_id=tc.id,
-                    tool_name=tc.name,
-                    is_error=result.get("isError", False),
-                ))
                 yield ToolResultEvent(
                     step_id="react",
                     tool_name=tc.name,
@@ -275,6 +230,14 @@ class AgentRuntime:
                 await hook(**kwargs)
             except Exception:
                 log.exception(f"[AgentRuntime] Hook '{point}' 执行失败")
+
+    def _build_messages(self, system_prompt: str) -> list[AgentMessage]:
+        """从 session 构建 LLM 消息列表。"""
+        messages = [AgentMessage.system(system_prompt)]
+        for msg in self.session.messages:
+            if msg.role != MessageRole.SYSTEM:
+                messages.append(msg)
+        return messages
 
     def _build_system_prompt(self) -> str:
         current_time = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S %Z")
