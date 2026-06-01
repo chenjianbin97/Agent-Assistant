@@ -50,7 +50,19 @@ class AgentSession:
                 if line:
                     try:
                         data = json.loads(line)
-                        self.messages.append(AgentMessage.from_dict(data))
+                        msg = AgentMessage.from_dict(data)
+                        # 恢复压缩记忆：第一条消息的 extra 中可能包含序列化的 CompressedMemory
+                        if not self.memory.version and msg.extra.get("compressed_memory"):
+                            mem_data = msg.extra["compressed_memory"]
+                            self.memory = CompressedMemory(
+                                facts=[MemoryEntry(**f) for f in mem_data.get("facts", [])],
+                                todos=[TodoEntry(**t) for t in mem_data.get("todos", [])],
+                                notes=[MemoryEntry(**n) for n in mem_data.get("notes", [])],
+                                version=mem_data.get("version", 0),
+                                compressed_at=mem_data.get("compressed_at", ""),
+                                total_compressed_messages=mem_data.get("total_compressed_messages", 0),
+                            )
+                        self.messages.append(msg)
                     except (json.JSONDecodeError, ValueError, KeyError):
                         continue
 
@@ -381,6 +393,19 @@ class AgentSession:
 
         summary_text = self._format_facts_for_llm()
         summary_msg = AgentMessage.user(summary_text)
+        summary_msg.extra["compressed_memory"] = {
+            "facts": [{"content": f.content, "confidence": f.confidence,
+                        "first_seen": f.first_seen, "updated_at": f.updated_at}
+                      for f in self.memory.facts],
+            "todos": [{"content": t.content, "status": t.status}
+                      for t in self.memory.todos],
+            "notes": [{"content": n.content, "confidence": n.confidence,
+                        "first_seen": n.first_seen, "updated_at": n.updated_at}
+                      for n in self.memory.notes],
+            "version": self.memory.version,
+            "compressed_at": self.memory.compressed_at,
+            "total_compressed_messages": self.memory.total_compressed_messages,
+        }
         self.messages = [summary_msg] + self.messages[cutoff:]
 
         self._persist()
