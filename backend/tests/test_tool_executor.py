@@ -2,7 +2,7 @@
 import pytest
 import asyncio
 from unittest.mock import AsyncMock
-from agent.tool_executor import ToolExecutor, ToolNotFoundError
+from tools.executor import ToolExecutor, ToolNotFoundError
 
 
 class FakeBackend:

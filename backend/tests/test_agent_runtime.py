@@ -92,7 +92,7 @@ class TestAgentRuntimeHooks:
     def test_build_system_prompt_calls_prompt_service(self):
         from agent.runtime import AgentRuntime
         runtime = AgentRuntime(conversation_id="test")
-        with patch("services.agent.runtime.PromptService") as mock_ps:
+        with patch("agent.runtime.PromptService") as mock_ps:
             mock_ps.get_prompt.return_value = "rendered"
             result = runtime._build_system_prompt()
             assert result == "rendered"
