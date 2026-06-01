@@ -8,7 +8,7 @@ from sqlalchemy import select, and_
 from core.exceptions import NotFoundError, ValidationError
 from models import User, Role
 from schemas import UserCreate, UserUpdate, UserResponse
-from .auth_service import AuthService
+from .service import AuthService
 
 
 class UserService:

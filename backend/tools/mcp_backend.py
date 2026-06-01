@@ -1,6 +1,5 @@
 """MCPToolBackend - delegates to global MCPManager for external MCP tools."""
 from typing import Any
-from tools import get_mcp_manager
 
 
 class MCPToolBackend:
@@ -11,6 +10,7 @@ class MCPToolBackend:
 
     async def _ensure_mcp(self):
         if self._mcp is None:
+            from tools import get_mcp_manager
             self._mcp = await get_mcp_manager()
         return self._mcp
 

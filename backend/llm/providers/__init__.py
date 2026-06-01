@@ -8,7 +8,7 @@ from .openai_compat import OpenAICompatProvider
 from .anthropic import AnthropicProvider
 from .deepseek import DeepSeekProvider
 from .minimax import MiniMaxProvider
-from ..chain import ChainStep, ChainRunner
+from llm.chain import ChainStep, ChainRunner
 
 log = logging.getLogger(__name__)
 

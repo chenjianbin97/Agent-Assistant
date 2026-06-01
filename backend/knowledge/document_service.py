@@ -93,7 +93,7 @@ class DocumentService:
         db.add(doc)
 
         # Update knowledge base document count
-        from .knowledge_base_service import KnowledgeBaseService
+        from .kb_service import KnowledgeBaseService
         await KnowledgeBaseService.update_document_count(db, kb_id, 1)
 
         await db.commit()

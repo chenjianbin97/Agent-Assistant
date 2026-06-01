@@ -12,7 +12,7 @@ from schemas import (
     KnowledgeBaseResponse,
 )
 from schemas.user import UserResponse
-from services import KnowledgeBaseService
+from knowledge import KnowledgeBaseService
 from .auth import get_current_user
 
 router = APIRouter()

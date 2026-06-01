@@ -8,8 +8,8 @@ from typing import List
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func
 from sqlalchemy import select
-from ..llm import EmbeddingService
-from ..llm import RerankService
+from llm.embedding import EmbeddingService
+from llm.rerank import RerankService
 from schemas import RetrievalResult
 from models import KnowledgeBase
 from models import DocumentChunk

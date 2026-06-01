@@ -21,8 +21,8 @@ class ToolExecutor:
         if backends is not None:
             self._backends = backends
         else:
-            from .system_tool_backend import SystemToolBackend
-            from .mcp_tool_backend import MCPToolBackend
+            from .system_backend import SystemToolBackend
+            from .mcp_backend import MCPToolBackend
             self._backends = [SystemToolBackend(), MCPToolBackend()]
 
     async def get_all_tools(self) -> list[dict[str, Any]]:

@@ -161,7 +161,7 @@ class LLMService:
         self, question: str, history: Optional[List[Dict[str, str]]] = None
     ) -> Dict[str, Any]:
         """Rewrite question using conversation history."""
-        from ..tools import PromptService
+        from tools import PromptService
 
         history_block = "\n".join(
             [f"{msg['role']}: {msg['content']}" for msg in history]
@@ -201,7 +201,7 @@ class LLMService:
 
     async def identify_intent(self, question: str) -> Dict[str, Any]:
         """Identify user intent."""
-        from ..tools import PromptService
+        from tools import PromptService
 
         user_prompt = PromptService.get_prompt("intent_classification", question=question)
         try:
@@ -247,7 +247,7 @@ class LLMService:
         self, messages: List[Dict[str, str]]
     ) -> Dict[str, Any]:
         """Generate conversation summary."""
-        from ..tools import PromptService
+        from tools import PromptService
 
         history_block = "\n".join(
             [f"{msg['role']}: {msg['content']}" for msg in messages]

@@ -14,7 +14,7 @@ from typing import Dict, Any, List, Optional
 from fastmcp import Client as FastMCPClient
 from fastmcp.client.transports import StdioTransport, StreamableHttpTransport
 from core.logging import log
-from .mcp_server_config import load_mcp_config, ServerConfig
+from .mcp_config import load_mcp_config, ServerConfig
 
 # backend 目录绝对路径
 _BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db
 from core.exceptions import AuthenticationError
 from schemas import UserCreate, UserResponse, TokenResponse, UserLogin
-from services import AuthService, UserService
+from auth import AuthService, UserService
 from core.config import get_settings
 
 router = APIRouter()

@@ -23,7 +23,7 @@ class WebPageService:
 
     def __init__(self):
         # Lazy imports to avoid circular dependency
-        from ..llm import EmbeddingService
+        from llm.embedding import EmbeddingService
         self.embedding_service = EmbeddingService()
 
     def _extract_domain(self, url: str) -> str:

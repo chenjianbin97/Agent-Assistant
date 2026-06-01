@@ -10,7 +10,7 @@ from core.database import get_db
 from core.exceptions import NotFoundError, ValidationError
 from schemas import DocumentResponse, DocumentChunkResponse
 from schemas.user import UserResponse
-from services import DocumentService
+from knowledge import DocumentService
 from models import Document, KnowledgeBase
 from .auth import get_current_user
 
