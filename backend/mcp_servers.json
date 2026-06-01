@@ -1,10 +1,1 @@
-{
-  "servers": {
-    "game-guide": {
-      "transport": "stdio",
-      "command": "python",
-      "args": ["-m", "mcp_server.game_server"],
-      "cwd": "."
-    }
-  }
-}
+{"servers": {}}
