@@ -1,0 +1,38 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(docker pull:*)",
+      "Bash(curl -s http://localhost:8000/health)",
+      "Bash(docker-compose up:*)",
+      "Bash(docker exec:*)",
+      "Bash(curl -s -X POST http://localhost:8000/api/v1/auth/login -H 'Content-Type: application/x-www-form-urlencoded' -d 'username=testuser&password=testpass123')",
+      "Bash(docker-compose logs:*)",
+      "Bash(docker-compose build:*)",
+      "Bash(docker-compose restart:*)",
+      "Bash(docker compose:*)",
+      "Bash(npm run:*)",
+      "Bash(curl -s http://localhost:3000)",
+      "Bash(curl -s http://localhost:8080)",
+      "Bash(docker-compose ps:*)",
+      "Bash(docker cp:*)",
+      "Bash(docker-compose exec -T backend python -c ':*)",
+      "Bash(curl -s http://localhost:8000/api/v1/auth/login -H \"Content-Type: application/json\" -d '{\"username\":\"admin\",\"password\":\"admin123\"}')",
+      "Bash(docker-compose exec celery python -c ':*)",
+      "WebSearch",
+      "mcp__playwright__browser_snapshot",
+      "mcp__playwright__browser_click",
+      "mcp__playwright__browser_tabs",
+      "mcp__playwright__browser_evaluate",
+      "mcp__playwright__browser_wait_for",
+      "mcp__playwright__browser_take_screenshot",
+      "mcp__playwright__browser_navigate",
+      "mcp__codegraph__codegraph_files",
+      "WebFetch(domain:api-docs.deepseek.com)",
+      "WebFetch(domain:github.com)",
+      "mcp__codegraph__codegraph_explore"
+    ]
+  },
+  "disabledMcpjsonServers": [
+    "playwright"
+  ]
+}

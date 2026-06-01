@@ -1,0 +1,99 @@
+version: '3.8'
+
+services:
+  # PostgreSQL数据库
+  postgres:
+    image: pgvector/pgvector:pg15
+    container_name: assistant-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: assistant_agent
+    ports:
+      - "15432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Redis缓存
+  redis:
+    image: redis:7-alpine
+    container_name: assistant-redis
+    ports:
+      - "16379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+
+  # 后端应用 (包含 MCP Server)
+  # backend:
+  #   build:
+  #     context: ./backend
+  #     dockerfile: Dockerfile
+  #   container_name: assistant-backend
+  #   env_file:
+  #     - .env
+  #   environment:
+  #     - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/assistant_agent
+  #     - REDIS_URL=redis://redis:6379/0
+  #     - QDRANT_HOST=qdrant
+  #     - QDRANT_PORT=6333
+  #     - SECRET_KEY=${SECRET_KEY}
+  #     - TIKA_URL=http://tika:9998
+  #   ports:
+  #     - "8000:8000"
+  #   volumes:
+  #     - ./uploads:/app/uploads
+  #     - ./backend/logs:/app/logs
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     redis:
+  #       condition: service_started
+  #     qdrant:
+  #       condition: service_started
+  #     tika:
+  #       condition: service_started
+  #   command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+  # Adminer数据库管理界面
+  adminer:
+    image: adminer:latest
+    container_name: assistant-adminer
+    ports:
+      - "18080:8080"
+    depends_on:
+      - postgres
+
+  # arq Worker
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: assistant-worker
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/assistant_agent
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=${SECRET_KEY}
+      - SILICONFLOW_API_KEY=${SILICONFLOW_API_KEY}
+      - SILICONFLOW_EMBEDDING_API_KEY=${SILICONFLOW_EMBEDDING_API_KEY}
+      - SILICONFLOW_EMBEDDING_BASE_URL=${SILICONFLOW_EMBEDDING_BASE_URL}
+      - SILICONFLOW_EMBEDDING_MODEL=${SILICONFLOW_EMBEDDING_MODEL}
+    volumes:
+      - ./uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    command: python -m arq core.worker.WorkerSettings
+
+volumes:
+  postgres_data:
+  redis_data:

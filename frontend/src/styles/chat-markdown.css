@@ -1,0 +1,161 @@
+/* Aether Chat Markdown Styles */
+
+.message-content {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.message-content p {
+  margin: 0 0 10px;
+}
+
+.message-content p:last-child {
+  margin-bottom: 0;
+}
+
+.message-content ul,
+.message-content ol {
+  margin: 8px 0;
+  padding-left: 22px;
+}
+
+.message-content li {
+  margin: 4px 0;
+}
+
+.message-content li > p {
+  margin: 0;
+}
+
+.message-content strong {
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.message-content code {
+  background: #f1f5f9;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  color: #4f46e5;
+}
+
+.message-content pre {
+  background: #1e1e2e;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin: 12px 0;
+}
+
+.message-content pre .code-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: #2d2d44;
+  border-bottom: 1px solid #3a3a55;
+}
+
+.message-content pre .code-block-header .code-lang {
+  font-size: 12px;
+  color: #8888aa;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.message-content pre .code-block-header .copy-btn {
+  background: transparent;
+  border: 1px solid #555577;
+  color: #aaaacc;
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.message-content pre .code-block-header .copy-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.message-content pre .code-block-header .copy-btn.copied {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.message-content pre code {
+  display: block;
+  padding: 14px 16px;
+  background: none;
+  color: #d4d4e0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+
+.message-content blockquote {
+  margin: 12px 0;
+  padding: 10px 16px;
+  border-left: 3px solid var(--color-primary);
+  background: #f8fafc;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--color-text-secondary);
+}
+
+.message-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  font-size: 14px;
+}
+
+.message-content table th,
+.message-content table td {
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  text-align: left;
+}
+
+.message-content table th {
+  background: #f8fafc;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.message-content table tr:nth-child(even) {
+  background: #fafbfc;
+}
+
+.message-content a {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.message-content a:hover {
+  text-decoration: underline;
+}
+
+.message-content h1,
+.message-content h2,
+.message-content h3,
+.message-content h4 {
+  margin: 16px 0 8px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.message-content h1 { font-size: 20px; }
+.message-content h2 { font-size: 18px; }
+.message-content h3 { font-size: 16px; }
+.message-content h4 { font-size: 15px; }
+
+.message-content hr {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin: 16px 0;
+}
