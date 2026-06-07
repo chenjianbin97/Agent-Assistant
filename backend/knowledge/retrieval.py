@@ -6,9 +6,7 @@ RetrievalService - 纯检索服务
 """
 from typing import List
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import func
-from sqlalchemy import select
-from sqlalchemy import text
+from sqlalchemy import desc, func, select, text
 from llm.embedding import EmbeddingService
 from llm.rerank import RerankService
 from schemas import RetrievalResult
@@ -126,8 +124,6 @@ class RetrievalService:
         limit,
     ):
         """BM25 keyword search via pg_search."""
-        from sqlalchemy import desc
-
         query = select(
             DocumentChunk.id,
             DocumentChunk.content,
