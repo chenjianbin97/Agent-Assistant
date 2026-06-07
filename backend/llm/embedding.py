@@ -102,8 +102,3 @@ class EmbeddingService:
         words = list(jieba.cut(text))
         words = [w.strip() for w in words if len(w.strip()) > 1]
         return " ".join(words)
-
-    def query_to_tsquery(self, question: str) -> str:
-        """Convert user question to plainto_tsquery input via jieba tokenization."""
-        tokens = self.tokenize_for_tsvector(question)
-        return tokens  # caller uses: plainto_tsquery('simple', tokens)
