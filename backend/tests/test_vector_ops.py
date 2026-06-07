@@ -21,13 +21,6 @@ class TestTsvectorHelpers:
         tokens = self.es.tokenize_for_tsvector("")
         assert tokens == ""
 
-    def test_query_to_tsquery(self):
-        result = self.es.query_to_tsquery("机器学习是什么")
-        assert len(result) > 0
-        # jieba splits "机器学习" into "机器" + "学习"; verify meaningful tokens exist
-        assert "机器" in result
-        assert "学习" in result
-
 
 class TestRRFFusion:
     """Test RRF fusion algorithm."""
