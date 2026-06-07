@@ -3,7 +3,7 @@ version: '3.8'
 services:
   # PostgreSQL数据库
   postgres:
-    image: pgvector/pgvector:pg15
+    image: paradedb/paradedb:pg15
     container_name: assistant-postgres
     environment:
       POSTGRES_USER: postgres
@@ -13,6 +13,7 @@ services:
       - "15432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    command: ["postgres", "-c", "shared_preload_libraries=pg_search"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
