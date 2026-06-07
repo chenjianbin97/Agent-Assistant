@@ -8,6 +8,7 @@ from typing import List
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func
 from sqlalchemy import select
+from sqlalchemy import text
 from llm.embedding import EmbeddingService
 from llm.rerank import RerankService
 from schemas import RetrievalResult
@@ -119,32 +120,29 @@ class RetrievalService:
     async def _sparse_search(
         self,
         db,
-        query_tokens,
+        query_text,
         kb_ids,
         doc_ids,
         limit,
     ):
-        """Sparse lexical search via tsvector GIN index."""
-        tsquery = func.plainto_tsquery("simple", query_tokens)
-        tsvector_col = func.to_tsvector("simple", DocumentChunk.tsvector_content)
-        rank = func.ts_rank(tsvector_col, tsquery)
+        """BM25 keyword search via pg_search."""
+        from sqlalchemy import desc
 
         query = select(
             DocumentChunk.id,
             DocumentChunk.content,
             DocumentChunk.document_id,
             DocumentChunk.kb_id,
-            rank.label("score"),
+            func.paradedb.score(DocumentChunk.id).label("score"),
         ).where(
-            tsvector_col.op("@@")(tsquery),
-            DocumentChunk.tsvector_content.isnot(None),
+            DocumentChunk.content.op("@@@")(query_text),
             DocumentChunk.kb_id.in_(kb_ids),
         )
 
         if doc_ids:
             query = query.where(DocumentChunk.document_id.in_(doc_ids))
 
-        query = query.order_by(rank.desc()).limit(limit)
+        query = query.order_by(desc(text("score"))).limit(limit)
 
         result = await db.execute(query)
         return [
@@ -169,7 +167,6 @@ class RetrievalService:
     ) -> List[RetrievalResult]:
         """Core retrieval: embed -> dense + sparse search -> RRF fusion -> rerank"""
         query_vector = await self.embedding_service.embed_dense([question])
-        query_tokens = self.embedding_service.query_to_tsquery(question)
 
         if not kb_ids and not doc_ids:
             kb_ids = [await self._get_default_kb_id(db)]
@@ -179,7 +176,7 @@ class RetrievalService:
         # Run dense and sparse searches concurrently
         dense_results, sparse_results = await asyncio.gather(
             self._dense_search(db, query_vector[0], kb_ids, doc_ids, score_threshold, candidate_limit),
-            self._sparse_search(db, query_tokens, kb_ids, doc_ids, candidate_limit),
+            self._sparse_search(db, question, kb_ids, doc_ids, candidate_limit),
         )
 
         # RRF fusion
