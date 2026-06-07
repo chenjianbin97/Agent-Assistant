@@ -2,6 +2,7 @@
 Database configuration and session management.
 """
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
+from sqlalchemy import text
 from sqlalchemy.orm import declarative_base
 from .config import get_settings
 
@@ -45,3 +46,9 @@ async def init_db():
     """Initialize database tables."""
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        # BM25 full-text search index via pg_search
+        await conn.execute(text(
+            "CREATE INDEX IF NOT EXISTS idx_chunks_bm25 "
+            "ON document_chunks USING bm25 (id, content, kb_id, document_id) "
+            "WITH (key_field = 'id')"
+        ))
