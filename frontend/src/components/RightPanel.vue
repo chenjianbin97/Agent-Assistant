@@ -15,42 +15,48 @@
     <!-- Expanded state -->
     <template v-else>
       <div class="panel-header">
-        <span class="panel-title">会话追踪</span>
+        <div class="panel-title">
+          <span class="title-icon">📊</span>
+          <span>会话追踪</span>
+        </div>
         <div class="panel-actions">
           <span v-if="traceStore.hasActiveTurn" class="streaming-indicator">
             <span class="pulse-dot" /> 进行中
           </span>
-          <el-button
-            :icon="Refresh"
-            :loading="traceStore.loading"
-            circle
-            size="small"
+          <button
+            class="icon-btn"
+            :class="{ spinning: traceStore.loading }"
+            title="刷新"
             @click="handleRefresh"
-          />
+          >
+            ↻
+          </button>
         </div>
       </div>
 
       <div class="panel-body">
         <!-- Loading -->
-        <el-skeleton v-if="traceStore.loading && traceStore.turns.length === 0" :rows="6" animated />
+        <div v-if="traceStore.loading && traceStore.turns.length === 0" class="panel-state">
+          <div class="loading-spinner" />
+          <span>加载中...</span>
+        </div>
 
         <!-- Error -->
-        <el-result
-          v-else-if="traceStore.error"
-          status="error"
-          sub-description="加载失败"
-        >
-          <template #extra>
-            <el-button size="small" @click="handleRefresh">重试</el-button>
-          </template>
-        </el-result>
+        <div v-else-if="traceStore.error" class="panel-state">
+          <span class="state-icon">⚠️</span>
+          <span>{{ traceStore.error }}</span>
+          <button class="retry-btn" @click="handleRefresh">重试</button>
+        </div>
 
         <!-- Empty -->
-        <el-empty
+        <div
           v-else-if="!traceStore.summary || traceStore.turns.length === 0"
-          description="暂无交互记录"
-          :image-size="60"
-        />
+          class="panel-state"
+        >
+          <span class="state-icon">📭</span>
+          <span>暂无交互记录</span>
+          <span class="state-hint">发送消息后自动记录</span>
+        </div>
 
         <!-- Data -->
         <template v-else>
@@ -64,7 +70,6 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Refresh } from '@element-plus/icons-vue'
 import { useTraceStore } from '@/stores/trace'
 import StatsCards from '@/views/trace/StatsCards.vue'
 import TurnList from '@/views/trace/TurnList.vue'
@@ -83,14 +88,14 @@ function handleRefresh() {
 .right-panel {
   width: 48px;
   height: 100vh;
-  background: var(--color-bg-sidebar);
+  background: #f8fafc;
   display: flex;
   flex-direction: column;
   position: relative;
   flex-shrink: 0;
   transition: width var(--transition-normal);
   overflow: hidden;
-  border-left: 1px solid rgba(255, 255, 255, 0.06);
+  border-left: 1px solid #e2e8f0;
 
   &.expanded {
     width: 360px;
@@ -107,7 +112,7 @@ function handleRefresh() {
 
     .collapsed-text {
       font-size: 13px;
-      color: #64748b;
+      color: #94a3b8;
       writing-mode: vertical-rl;
       letter-spacing: 2px;
     }
@@ -126,20 +131,28 @@ function handleRefresh() {
   }
 
   .panel-header {
-    height: 56px;
+    height: 48px;
     display: flex;
     align-items: center;
-    padding: 0 16px;
+    padding: 0 14px;
     gap: 8px;
     flex-shrink: 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    background: #fff;
+    border-bottom: 1px solid #e2e8f0;
 
     .panel-title {
-      color: #e2e8f0;
-      font-size: 15px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #0f172a;
+      font-size: 14px;
       font-weight: 600;
       flex: 1;
       white-space: nowrap;
+
+      .title-icon {
+        font-size: 14px;
+      }
     }
 
     .panel-actions {
@@ -151,7 +164,7 @@ function handleRefresh() {
         display: flex;
         align-items: center;
         gap: 4px;
-        font-size: 11px;
+        font-size: 10px;
         color: #10b981;
         white-space: nowrap;
 
@@ -163,16 +176,38 @@ function handleRefresh() {
           animation: pulse 1.5s ease-in-out infinite;
         }
       }
+
+      .icon-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        border: 1px solid #e2e8f0;
+        background: #fff;
+        color: #94a3b8;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        transition: all 0.15s ease;
+
+        &:hover {
+          background: #f1f5f9;
+          color: #475569;
+        }
+
+        &.spinning {
+          animation: spin 1s linear infinite;
+        }
+      }
     }
   }
 
   .panel-body {
     flex: 1;
     overflow-y: auto;
-    padding: 12px;
+    padding: 12px 14px;
     min-height: 0;
-    color: #94a3b8;
-    font-size: 13px;
 
     &::-webkit-scrollbar {
       width: 4px;
@@ -183,14 +218,64 @@ function handleRefresh() {
     }
 
     &::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.08);
+      background: #e2e8f0;
       border-radius: 2px;
     }
+  }
+
+  .panel-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 40px 16px;
+    color: #94a3b8;
+    font-size: 13px;
+    text-align: center;
+
+    .state-icon {
+      font-size: 24px;
+    }
+
+    .state-hint {
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+
+    .retry-btn {
+      margin-top: 4px;
+      padding: 4px 14px;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+      background: #fff;
+      color: #475569;
+      font-size: 12px;
+      cursor: pointer;
+
+      &:hover {
+        background: #f1f5f9;
+      }
+    }
+  }
+
+  .loading-spinner {
+    width: 20px;
+    height: 20px;
+    border: 2px solid #e2e8f0;
+    border-top-color: #4f46e5;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
   }
 }
 
 @keyframes pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.5; transform: scale(1.3); }
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 </style>
