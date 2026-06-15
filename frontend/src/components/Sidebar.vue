@@ -139,10 +139,13 @@ onMounted(() => {
 
 const createNewChat = () => {
   chatStore.createConversation()
+  traceStore.reset()
 }
 
 const selectConversation = (conv: any) => {
   chatStore.selectConversation(conv)
+  // 自动预加载 trace 数据，避免右侧面板显示"暂无交互记录"
+  traceStore.fetchTurns(conv.id)
 }
 
 const deleteConversation = async (id: string) => {
