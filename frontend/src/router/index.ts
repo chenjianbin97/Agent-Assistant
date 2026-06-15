@@ -42,11 +42,6 @@ const router = createRouter({
           name: 'Admin',
           component: () => import('@/views/admin/AdminView.vue'),
         },
-        {
-          path: 'conversations/:id/trace',
-          name: 'Trace',
-          component: () => import('@/views/trace/TraceView.vue'),
-        },
       ],
     },
   ],

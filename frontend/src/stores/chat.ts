@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import axios from 'axios'
 import type { ThinkingProcess, AgentStreamEvent } from '@/types/agent'
+import { useTraceStore } from '@/stores/trace'
 
 const API_URL = '/api/v1'
 
@@ -63,6 +64,7 @@ export const useChatStore = defineStore('chat', () => {
   const currentConversation = ref<Conversation | null>(null)
   const messages = ref<Message[]>([])
   const loading = ref(false)
+  const traceStore = useTraceStore()
 
   const fetchConversations = async () => {
     const response = await axios.get(`${API_URL}/conversations`)
@@ -113,6 +115,7 @@ export const useChatStore = defineStore('chat', () => {
     }
 
     loading.value = true
+    traceStore.startStreaming()
 
     // Add user message locally
     const userMessage: Message = {
@@ -279,6 +282,7 @@ export const useChatStore = defineStore('chat', () => {
       }
     } finally {
       loading.value = false
+      traceStore.finishStreaming()
       // 兜底：确保最后一条 assistant 消息的 streaming 状态被清除
       const last = messages.value[messages.value.length - 1]
       if (last?.role === 'assistant' && last.isStreaming) {

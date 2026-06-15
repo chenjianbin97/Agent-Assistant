@@ -4,11 +4,13 @@
     <main class="main-content">
       <router-view />
     </main>
+    <RightPanel />
   </div>
 </template>
 
 <script setup lang="ts">
 import Sidebar from '@/components/Sidebar.vue'
+import RightPanel from '@/components/RightPanel.vue'
 </script>
 
 <style scoped lang="scss">

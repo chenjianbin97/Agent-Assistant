@@ -48,7 +48,7 @@
             text
             size="small"
             class="trace-btn"
-            @click.stop="$router.push(`/conversations/${conv.id}/trace`)"
+            @click.stop="traceStore.openPanel(conv.id)"
           >
             调
           </el-button>
@@ -118,9 +118,11 @@ import {
 } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { useChatStore } from '@/stores/chat'
+import { useTraceStore } from '@/stores/trace'
 
 const authStore = useAuthStore()
 const chatStore = useChatStore()
+const traceStore = useTraceStore()
 
 const isExpanded = ref(false)
 
