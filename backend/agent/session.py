@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 class AgentSession:
     """有状态的对话会话，完整记录所有 LLM 交互到 JSONL 文件"""
 
-    SESSION_DIR = Path(__file__).resolve().parent.parent.parent.parent / "sessions"
+    SESSION_DIR = Path(__file__).resolve().parent.parent.parent / "sessions"
 
     # 上下文预算
     MAX_CONTEXT_TOKENS = 120000
