@@ -2,25 +2,36 @@
   <div class="chat-view">
     <div class="messages-area" ref="messagesContainer">
       <div class="messages-wrapper">
-        <!-- Welcome screen -->
+        <!-- Welcome screen — KIMI style -->
         <div v-if="chatStore.messages.length === 0" class="welcome">
           <div class="welcome-content">
-            <div class="welcome-icon">
-              <el-icon size="40" color="#ffffff"><Trophy /></el-icon>
+            <h1 class="brand-name">智能助手</h1>
+
+            <div class="hero-input-area">
+              <ChatInput
+                ref="heroInputRef"
+                v-model="inputMessage"
+                v-model:attachedFiles="attachedFiles"
+                v-model:selectedImage="selectedImage"
+                :loading="isSending || chatStore.loading"
+                placeholder="输入你的问题..."
+                mode="hero"
+                @send="sendMessage"
+              />
+
+              <div class="feature-tags">
+                <button class="feature-tag" @click="heroInputRef?.triggerImageInput()">
+                  <span class="tag-icon">🖼</span>
+                  <span>上传图片</span>
+                </button>
+                <button class="feature-tag" @click="heroInputRef?.triggerFileInput()">
+                  <span class="tag-icon">📎</span>
+                  <span>上传文件</span>
+                </button>
+              </div>
             </div>
-            <h1>今天想聊点什么？</h1>
-            <p class="subtitle">智能助手随时为您解答问题</p>
-            <div class="quick-questions">
-              <button
-                v-for="q in quickQuestions"
-                :key="q.text"
-                class="quick-btn"
-                @click="selectQuestion(q.text)"
-              >
-                <el-icon size="16"><component :is="q.icon" /></el-icon>
-                <span>{{ q.text }}</span>
-              </button>
-            </div>
+
+            <p class="welcome-hint">按 Enter 发送，Shift+Enter 换行</p>
           </div>
         </div>
 
@@ -37,8 +48,8 @@
       </div>
     </div>
 
-    <!-- Floating Input -->
-    <div class="input-area">
+    <!-- Floating Input (only when messages exist) -->
+    <div v-if="chatStore.messages.length > 0" class="input-area">
       <div class="input-wrapper">
         <ChatInput
           v-model="inputMessage"
@@ -58,7 +69,6 @@
 
 <script setup lang="ts">
 import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
-import { Trophy, Key, Coin, Present, Help } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { useChatStore } from '@/stores/chat'
 import ChatMessage from '@/components/ChatMessage.vue'
@@ -70,13 +80,7 @@ const attachedFiles = ref<File[]>([])
 const selectedImage = ref<File | null>(null)
 const messagesContainer = ref<HTMLElement>()
 const bottomAnchor = ref<HTMLElement>()
-
-const quickQuestions = [
-  { text: '我账号登录不了了', icon: Key },
-  { text: '充值没到账怎么办？', icon: Coin },
-  { text: '现在有什么活动？', icon: Present },
-  { text: '这个关卡怎么过？', icon: Help },
-]
+const heroInputRef = ref<InstanceType<typeof ChatInput>>()
 
 let isUserScrolledUp = false
 
@@ -101,11 +105,6 @@ const handleScroll = () => {
   if (!container) return
   const threshold = 100
   isUserScrolledUp = container.scrollHeight - container.scrollTop - container.clientHeight > threshold
-}
-
-const selectQuestion = (question: string) => {
-  inputMessage.value = question
-  sendMessage()
 }
 
 const isSending = ref(false)
@@ -217,63 +216,59 @@ watch(
 
         .welcome-content {
           text-align: center;
-          max-width: 560px;
+          max-width: 720px;
+          width: 100%;
+          padding: 0 24px;
 
-          .welcome-icon {
-            width: 72px;
-            height: 72px;
-            border-radius: var(--radius-lg);
-            background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-hover) 100%);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin: 0 auto 24px;
-            box-shadow: 0 8px 24px rgba(79, 70, 229, 0.25);
-          }
-
-          h1 {
-            margin: 0 0 8px;
-            font-size: 28px;
-            font-weight: 600;
+          .brand-name {
+            margin: 0 0 40px;
+            font-size: 32px;
+            font-weight: 700;
             color: var(--color-text-primary);
+            letter-spacing: -0.5px;
           }
 
-          .subtitle {
-            margin: 0 0 32px;
-            color: var(--color-text-secondary);
-            font-size: 15px;
+          .hero-input-area {
+            margin-bottom: 16px;
           }
 
-          .quick-questions {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 12px;
+          .feature-tags {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 16px;
 
-            .quick-btn {
+            .feature-tag {
               display: flex;
               align-items: center;
-              gap: 10px;
-              padding: 14px 16px;
-              border-radius: var(--radius-md);
-              border: 1px solid var(--color-border);
-              background: var(--color-bg-card);
-              color: var(--color-text-primary);
-              font-size: 14px;
+              gap: 6px;
+              padding: 8px 16px;
+              border-radius: 20px;
+              border: 1px solid #e8ecf1;
+              background: #f8fafc;
+              color: #475569;
+              font-size: 13px;
               cursor: pointer;
-              transition: all var(--transition-fast);
-              text-align: left;
+              transition: all 0.15s ease;
+              font-family: inherit;
 
-              .el-icon {
-                color: var(--color-primary);
-                flex-shrink: 0;
+              .tag-icon {
+                font-size: 15px;
+                line-height: 1;
               }
 
               &:hover {
-                border-color: var(--color-primary);
-                box-shadow: var(--shadow-md);
-                transform: translateY(-1px);
+                border-color: var(--color-primary-lighter);
+                background: var(--color-primary-light);
+                color: var(--color-primary);
               }
             }
+          }
+
+          .welcome-hint {
+            margin: 24px 0 0;
+            color: var(--color-text-tertiary);
+            font-size: 13px;
           }
         }
       }

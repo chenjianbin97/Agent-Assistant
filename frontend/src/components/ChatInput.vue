@@ -19,7 +19,7 @@
 
     <div
       class="input-capsule"
-      :class="{ focused: isFocused, dragover: isDragOver, loading: loading }"
+      :class="{ focused: isFocused, dragover: isDragOver, loading: loading, hero: props.mode === 'hero' }"
       @dragover.prevent="isDragOver = true"
       @dragleave="isDragOver = false"
       @drop.prevent="handleDrop"
@@ -39,10 +39,10 @@
         style="display: none"
         @change="handleFileSelect"
       />
-      <button v-if="!props.selectedImage" class="attach-btn" :disabled="loading" @click="imageInput?.click()">
+      <button v-if="props.mode !== 'hero' && !props.selectedImage" class="attach-btn" :disabled="loading" @click="imageInput?.click()">
         <el-icon size="18"><Picture /></el-icon>
       </button>
-      <button class="attach-btn" :disabled="loading" @click="fileInput?.click()">
+      <button v-if="props.mode !== 'hero'" class="attach-btn" :disabled="loading" @click="fileInput?.click()">
         <el-icon size="18"><Paperclip /></el-icon>
       </button>
       <textarea
@@ -79,7 +79,8 @@ interface Props {
   loading?: boolean
   placeholder?: string
   attachedFiles?: File[]
-  selectedImage?: File | null  // 新增
+  selectedImage?: File | null
+  mode?: 'compact' | 'hero'
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -87,6 +88,7 @@ const props = withDefaults(defineProps<Props>(), {
   placeholder: '输入消息...',
   attachedFiles: () => [],
   selectedImage: null,
+  mode: 'compact',
 })
 
 const emit = defineEmits<{
@@ -205,6 +207,12 @@ watch(
     }
   }
 )
+
+// 暴露方法给父组件，用于功能标签触发文件/图片选择
+defineExpose({
+  triggerFileInput: () => fileInput.value?.click(),
+  triggerImageInput: () => imageInput.value?.click(),
+})
 </script>
 
 <style scoped lang="scss">
@@ -381,6 +389,42 @@ watch(
 
       .spin {
         animation: spin 1s linear infinite;
+      }
+    }
+
+    // hero 模式：大输入框卡片风格
+    &.hero {
+      border-radius: 16px;
+      padding: 16px 20px;
+      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+      border-color: #e8ecf1;
+      background: #ffffff;
+      min-height: 140px;
+      align-items: flex-start;
+
+      &.focused {
+        border-color: var(--color-primary-lighter);
+        box-shadow: 0 4px 28px rgba(79, 70, 229, 0.1);
+      }
+
+      textarea {
+        font-size: 16px;
+        min-height: 100px;
+        line-height: 1.6;
+
+        &::placeholder {
+          color: #a0aec0;
+        }
+      }
+
+      .send-btn {
+        width: 36px;
+        height: 36px;
+        align-self: flex-end;
+
+        &.active {
+          background: var(--color-primary);
+        }
       }
     }
   }
