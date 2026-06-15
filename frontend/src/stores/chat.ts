@@ -115,7 +115,7 @@ export const useChatStore = defineStore('chat', () => {
     }
 
     loading.value = true
-    traceStore.startStreaming()
+    traceStore.startStreaming(currentConversation.value?.id)
 
     // Add user message locally
     const userMessage: Message = {

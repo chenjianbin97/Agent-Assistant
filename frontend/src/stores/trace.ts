@@ -31,8 +31,11 @@ export const useTraceStore = defineStore('trace', () => {
     }
   }
 
-  function startStreaming() {
+  function startStreaming(convId?: string) {
     isStreaming.value = true
+    if (convId) {
+      conversationId.value = convId
+    }
   }
 
   function finishStreaming() {
