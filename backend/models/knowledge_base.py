@@ -4,7 +4,7 @@ Knowledge base models.
 from sqlalchemy import Column, String, Text, Integer, Boolean, DateTime, ForeignKey, Table, Float
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
-from pgvector.sqlalchemy import Vector
+from pgvector.sqlalchemy import Vector, SPARSEVEC
 from core.database import Base
 
 
@@ -83,6 +83,7 @@ class DocumentChunk(Base):
     content = Column(Text, nullable=True)
     content_hash = Column(String(64), nullable=True, index=True)  # SHA256 for deduplication
     embedding = Column(Vector(1024), nullable=True)  # pgvector dense vector
+    embedding_sparse = Column(SPARSEVEC(250000), nullable=True)  # pgvector sparse vector (bge-m3)
     tsvector_content = Column(Text, nullable=True)  # jieba-tokenized text for to_tsvector('simple', ...)
     chunk_index = Column(Integer, nullable=False)
     start_pos = Column(Integer, nullable=True)

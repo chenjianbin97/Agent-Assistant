@@ -21,7 +21,7 @@ class RetrievalService:
 
     DEFAULT_RERANK_CANDIDATES = 20
     DEFAULT_TOP_K = 5
-    VECTOR_SCORE_THRESHOLD = 0.5
+    VECTOR_SCORE_THRESHOLD = 0.35
     RRF_K = 60
 
     def __init__(self):
@@ -118,20 +118,35 @@ class RetrievalService:
     async def _sparse_search(
         self,
         db,
-        query_text,
+        query_text: str,
         kb_ids,
         doc_ids,
         limit,
     ):
-        """BM25 keyword search via pg_search."""
+        """Keyword search via PostgreSQL tsvector with jieba tokenization.
+
+        Uses pre-tokenized jieba text stored in tsvector_content column.
+        """
+        from .document_tasks import DocumentProcessor
+        # Tokenize query with jieba (same as stored tsvector_content)
+        tokens = self.embedding_service.tokenize_for_tsvector(query_text)
+        if not tokens.strip():
+            return []
+
         query = select(
             DocumentChunk.id,
             DocumentChunk.content,
             DocumentChunk.document_id,
             DocumentChunk.kb_id,
-            func.paradedb.score(DocumentChunk.id).label("score"),
+            func.ts_rank_cd(
+                func.to_tsvector(text("'simple'"), DocumentChunk.tsvector_content),
+                func.plainto_tsquery(text("'simple'"), tokens),
+            ).label("score"),
         ).where(
-            DocumentChunk.content.op("@@@")(query_text),
+            DocumentChunk.tsvector_content.isnot(None),
+            func.to_tsvector(text("'simple'"), DocumentChunk.tsvector_content).op("@@")(
+                func.plainto_tsquery(text("'simple'"), tokens)
+            ),
             DocumentChunk.kb_id.in_(kb_ids),
         )
 
@@ -159,7 +174,7 @@ class RetrievalService:
         kb_ids: List[str] = None,
         doc_ids: List[str] = None,
         top_k: int = 5,
-        score_threshold: float = 0.5,
+        score_threshold: float = 0.35,
     ) -> List[RetrievalResult]:
         """Core retrieval: embed -> dense + sparse search -> RRF fusion -> rerank"""
         query_vector = await self.embedding_service.embed_dense([question])
@@ -169,7 +184,7 @@ class RetrievalService:
 
         candidate_limit = self.DEFAULT_RERANK_CANDIDATES
 
-        # Run dense and sparse searches concurrently
+        # Run dense (pgvector) and sparse (tsvector) searches concurrently
         dense_results, sparse_results = await asyncio.gather(
             self._dense_search(db, query_vector[0], kb_ids, doc_ids, score_threshold, candidate_limit),
             self._sparse_search(db, question, kb_ids, doc_ids, candidate_limit),

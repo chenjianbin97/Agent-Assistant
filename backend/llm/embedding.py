@@ -89,6 +89,48 @@ class EmbeddingService:
             results.append(sparse)
         return results
 
+    async def embed_sparse_dense(self, texts: List[str]) -> List[dict]:
+        """bge-m3 hybrid: one call returns both dense and sparse vectors.
+
+        Returns:
+            [{"dense": [1024 floats], "sparse": {token_id: weight, ...}}, ...]
+        """
+        if not texts:
+            return []
+
+        async with span("embedding.hybrid", {"model": self.dense_model, "count": len(texts)}):
+            try:
+                async with httpx.AsyncClient() as client:
+                    resp = await client.post(
+                        f"{self.dense_base_url}/embeddings",
+                        headers={"Authorization": f"Bearer {self.dense_api_key}"},
+                        json={
+                            "model": self.dense_model,
+                            "input": texts,
+                            "encoding_format": "float",
+                        },
+                        timeout=60.0,
+                    )
+                    resp.raise_for_status()
+                    data = resp.json()["data"]
+                    results = []
+                    for item in data:
+                        dense = item["embedding"]
+                        sparse_raw = item.get("sparse_embedding", {})
+                        sparse = {}
+                        if sparse_raw:
+                            token_ids = sparse_raw.get("token_ids", [])
+                            weights = sparse_raw.get("weights", [])
+                            sparse = dict(zip(token_ids, weights))
+                        results.append({"dense": dense, "sparse": sparse})
+                    return results
+            except httpx.HTTPError as e:
+                log.error(f"Hybrid embedding HTTP error: {e}")
+                raise LLMError(f"Failed to embed via API: {str(e)}")
+            except Exception as e:
+                log.error(f"Hybrid embedding error: {e}")
+                raise LLMError(f"Failed to embed: {str(e)}")
+
     async def embed_text(self, text: str) -> List[float]:
         """Embed single text into dense vector (backward compatible)."""
         return (await self.embed_dense([text]))[0]
