@@ -2,20 +2,28 @@
   <aside
     class="right-panel"
     :class="{ expanded: isExpanded || traceStore.panelExpanded }"
-    @mouseenter="isExpanded = true"
-    @mouseleave="isExpanded = false"
+    :style="expandedStyle"
   >
+    <!-- Resize handle (only when expanded) -->
+    <div
+      v-if="isExpanded || traceStore.panelExpanded"
+      class="resize-handle"
+      @mousedown="startResize"
+    />
+
     <!-- Collapsed state -->
     <div v-if="!isExpanded && !traceStore.panelExpanded" class="collapsed-label">
       <span class="collapsed-text">调</span>
       <span class="collapsed-text">试</span>
       <span v-if="traceStore.hasActiveTurn" class="streaming-dot" />
+      <button class="toggle-btn" title="展开面板" @click="open">◀</button>
     </div>
 
     <!-- Expanded state -->
     <template v-else>
       <div class="panel-header">
         <div class="panel-title">
+          <button class="toggle-btn header-toggle" title="收起面板" @click="close">▶</button>
           <span class="title-icon">📊</span>
           <span>会话追踪</span>
         </div>
@@ -69,19 +77,66 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed, onUnmounted } from 'vue'
 import { useTraceStore } from '@/stores/trace'
 import StatsCards from '@/views/trace/StatsCards.vue'
 import TurnList from '@/views/trace/TurnList.vue'
 
 const traceStore = useTraceStore()
 const isExpanded = ref(false)
+const panelWidth = ref(360)
+
+const expandedStyle = computed(() => {
+  if (!isExpanded.value && !traceStore.panelExpanded) return undefined
+  return { width: panelWidth.value + 'px' }
+})
+
+function open() {
+  isExpanded.value = true
+}
+
+function close() {
+  isExpanded.value = false
+  traceStore.closePanel()
+}
 
 function handleRefresh() {
   if (traceStore.conversationId) {
     traceStore.fetchTurns(traceStore.conversationId)
   }
 }
+
+// ---- Resize ----
+let dragging = false
+let startX = 0
+let startWidth = 0
+
+function startResize(e: MouseEvent) {
+  dragging = true
+  startX = e.clientX
+  startWidth = panelWidth.value
+  document.addEventListener('mousemove', onResize)
+  document.addEventListener('mouseup', stopResize)
+  document.body.style.cursor = 'col-resize'
+  document.body.style.userSelect = 'none'
+}
+
+function onResize(e: MouseEvent) {
+  if (!dragging) return
+  const delta = startX - e.clientX
+  const newWidth = Math.min(600, Math.max(240, startWidth + delta))
+  panelWidth.value = newWidth
+}
+
+function stopResize() {
+  dragging = false
+  document.removeEventListener('mousemove', onResize)
+  document.removeEventListener('mouseup', stopResize)
+  document.body.style.cursor = ''
+  document.body.style.userSelect = ''
+}
+
+onUnmounted(stopResize)
 </script>
 
 <style scoped lang="scss">
@@ -93,12 +148,55 @@ function handleRefresh() {
   flex-direction: column;
   position: relative;
   flex-shrink: 0;
-  transition: width var(--transition-normal);
+  transition: width 0.2s ease;
   overflow: hidden;
   border-left: 1px solid #e2e8f0;
 
   &.expanded {
-    width: 360px;
+    // width set via inline style
+    transition: none; // disable transition during drag, enable for toggle
+  }
+
+  .resize-handle {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    cursor: col-resize;
+    z-index: 10;
+    transition: background 0.15s ease;
+
+    &:hover {
+      background: rgba(79, 70, 229, 0.2);
+    }
+  }
+
+  .toggle-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    color: #94a3b8;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    padding: 0;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+
+    &:hover {
+      background: #f1f5f9;
+      color: #475569;
+      border-color: #cbd5e1;
+    }
+  }
+
+  .header-toggle {
+    margin-right: 2px;
   }
 
   .collapsed-label {
@@ -128,6 +226,10 @@ function handleRefresh() {
       box-shadow: 0 0 6px rgba(16, 185, 129, 0.5);
       animation: pulse 1.5s ease-in-out infinite;
     }
+
+    .toggle-btn {
+      margin-top: 8px;
+    }
   }
 
   .panel-header {
@@ -149,6 +251,7 @@ function handleRefresh() {
       font-weight: 600;
       flex: 1;
       white-space: nowrap;
+      min-width: 0;
 
       .title-icon {
         font-size: 14px;
