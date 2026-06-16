@@ -21,6 +21,9 @@ logs/
 uploads/
 sessions/
 
+# Docs (local only)
+docs/
+
 # Misc
 *.png
 .pytest_cache/
